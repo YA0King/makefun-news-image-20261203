@@ -1,3 +1,88 @@
+# VERIFICATION — 12-03 news poster, v3 (2026-12-05 ~03:30 CST)
+
+## v3 build facts
+
+- `entry.png`: 1024×1024, 614,769 bytes, SHA-256
+  `abe007a62da05a9bed47c4203a174f7831610d92c61fbcb17170c26097d812b9`
+- Deterministic: two consecutive runs of `render_v3.py` produce byte-identical
+  output (same SHA-256). `final_y=1001` (23 px spare).
+- Renderer: `render_v3.py` (patched from `render_v2.py`). `main.py` rewritten
+  from scratch (authored) and re-pinned to the v3 hash/bytes.
+- Isolation replay: `unshare -n` exit 0; `taskset -c 0` (1 CPU) +
+  `ulimit -v 524288` (512 MB) + `timeout 60` exit 0. Two runs identical.
+- Eye-checked: full poster + 5 crops (top, heroes, map, ALSO, footer) —
+  `chk3_top.png`, `chk3_heroes.png`, `chk3_map.png`, `chk3_also.png`,
+  `chk3_footer.png`. No collisions, no overflow, no truncation in the
+  final render (one ALSO item was truncated in the first v3 render and
+  was shortened to fit before the final render).
+
+## v3 fixes (the 5 brief items)
+
+1. **Nepal headline leads with 3,915 declared dead.** Headline now
+   "3,915 declared dead in Nepal floods", chip "3,915 DEAD", body
+   "Toll now 5,366; 1,370 missing." (CNN: Thursday's designation takes
+   the toll to 5,366; 1,370 remain missing. AFP: 3,915 declared dead.)
+   Numbers strip and subline keep the official total 5,366.
+2. **#1 Hormuz badge CONFIRMED → REPORTED (red).** The tanker incident
+   is an IRGC claim only — no independent confirmation, US disputes it.
+   Badge is now red REPORTED; body notes "Thursday's blast on
+   unauthorised route." (this Thursday's incident, not an earlier one).
+   #2/#3 stay green CONFIRMED. Legend already defines both.
+3. **UTC timeline fixed.** Kyiv 08:30 was Kyiv LOCAL time, not UTC:
+   all-clear 08:29 Kyiv, blast just after (BBC News Ukraine / ZN.UA;
+   BBC article 08:42:30Z). Kyiv is UTC+2 in December, so the strike is
+   06:30 UTC. Timeline now draws to scale over 00:00–16:00 UTC
+   (03:40 Nepal, 06:30 Kyiv, 11:05 Hormuz, 14:18 Nobel); the 12:55
+   Bitcoin and 14:56 Le Pen entries were dropped because the two 14:xx
+   entries collide when drawn to scale. Fragments truncate to the gap.
+4. **Map pins re-checked against real coordinates.** #5 New York
+   (40.71,-74.0) sits north of Washington #4/#12 on the US east coast;
+   #10 Gaza (31.5,34.45) sits on the coast just west of Jerusalem #7;
+   #9 Riyadh (24.71,46.72) sits in the Arabian peninsula south of #7/#10;
+   #13 Paris is seeded north-east of #11 (same exact spot) with a
+   leader line back to Paris, by design. All 13 pins on true locations.
+5. **Layout.** Heroes taller (88 → 108 px, less thin/long). Section gaps
+   ≥10 px (legend gap 4 → 10 px). Content fonts ≥13 px (ALSO 12 → 13,
+   number captions 11 → 13, timeline 11 → 12, footer 10 → 12/11).
+   ALSO items now carry subjects (UK/Germany/Ukraine/UAE/Treasury…);
+   two were shortened to fit ("Ukraine adopts euro", "Treasury yield
+   5%"); a truncation guard prevents any overflow. "48–46" now reads
+   "Eisenkot bloc of 120 seats". Ebola now "Ebola deaths 6,162".
+   Top bar now counts regions actually present: "5 REGIONS" (OCEANIA
+   has 0 stories; v2 said 6). Map narrowed 600 → 520 so ALSO columns
+   reach 230 px; map keeps the true 2.5 equirectangular aspect
+   (520×208).
+
+## v3 verification ledger (new checks this round)
+
+- **Kyiv time** (search, 2026-12-05 ~02:30): all-clear 08:29 Kyiv,
+  blast shortly after; BBC 08:42:30Z; Kyiv police statement 11:50
+  Kyiv (4 killed, 26 hurt). 08:30 Kyiv = 06:30 UTC. Confirmed local.
+- **Ebola 6,162** (search, 2026-12-05 ~02:30): DRC Ministry of
+  Communication and Media announced Thursday 3 Dec that deaths reached
+  6,162 of 12,484 confirmed cases (data as of 1 Dec). CDC total as of
+  1 Dec is 6,166 (DRC 6,162 + Kenya 2); CDC data to 2 Dec counts 6,209
+  in Congo. The v2 "6,100" was stale. Poster uses 6,162 (DRC, the
+  Kinshasa/DRC figure) sourced to the DRC Ministry Dec 3 briefing.
+- **Nepal 3,915** (v2 ledger, CNN/AFP): 3,915 declared dead Thursday,
+  total toll 5,366, 1,370 missing. Headline now leads with 3,915.
+- **Pixel/eye checks**: full poster + 5 crops viewed; ALSO 18/18 fit
+  with subjects at 13 pt; timeline 4 events to scale, no collisions;
+  heroes taller, badges separated, no overlaps.
+
+## Files (~/workspace/makefun/news-image-20261203-build/)
+
+- `entry_v3.png` — v3 poster (v2 kept as `entry.png` in this dir;
+  the repo's `entry.png` is now v3)
+- `stories_v3.json` — v3 data (Nepal headline/body, Kyiv 06:30,
+  numbers "of 120 seats", Ebola 6,162, ALSO subjects)
+- `render_v3.py` — v3 renderer (`render_v2.py` kept)
+- `main_v3.py` — v3 entrypoint, rewritten from scratch (authored),
+  re-pinned to the v3 hash/bytes
+- `chk3_*.png` — v3 visual-check crops
+
+---
+
 # VERIFICATION — 12-03 news poster (2026-12-04 ~04:15 CST)
 
 ## v2 — revision after the ChatGPT (7.3/10) + Gemini review round

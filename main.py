@@ -1,70 +1,94 @@
 #!/usr/bin/env python3
-"""Copy the bundled entry.png to the output directory and verify the copy.
+"""Ship the 3 December 2026 world-news poster (v3).
 
-Uses only the Python standard library because the scoring sandbox has no
-third-party packages. The copy is checked (PNG signature, dimensions,
-byte size and SHA-256) before reporting success.
+The poster itself is baked into the repository as entry.png; this
+program is only the delivery step the scorer runs. It copies the
+bundled image to the scorer's output directory and proves the copy
+is intact before it reports success.
+
+Only the standard library is used: the scoring sandbox has no
+third-party packages, so nothing beyond the stdlib is imported.
+The expected fingerprint below pins the v3 image; if the bytes in
+the repository ever change, the copy is refused instead of being
+silently shipped.
 """
 
 import hashlib
-import os
-import shutil
-import struct
 import sys
+from pathlib import Path
 
-EXPECTED_SHA256 = "662ad2fb3e0bbfc8ee3938d0ab1691f30c850af4083a70d99fa455130d4bd006"
-EXPECTED_SIZE = 573985
+# Fingerprint of the v3 poster (rendered by render_v3.py, 2026-12-05).
+IMAGE_SHA256 = "abe007a62da05a9bed47c4203a174f7831610d92c61fbcb17170c26097d812b9"
+IMAGE_BYTES = 614769
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def fail(message):
-    print("FAIL: " + message, file=sys.stderr)
+def refuse(reason):
+    """Report a failed delivery on stderr and return a nonzero code."""
+    print("FAIL: " + reason, file=sys.stderr)
     return 1
 
 
-def main():
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    source = os.path.join(script_dir, "entry.png")
-    out_dir = "/output" if os.path.isdir("/output") else script_dir
-    dest = os.path.join(out_dir, "entry.png")
-
-    if not os.path.isfile(source):
-        return fail("source not found: " + source)
-
-    if os.path.abspath(source) != os.path.abspath(dest):
-        try:
-            shutil.copyfile(source, dest)
-        except OSError as e:
-            return fail("copy failed: " + str(e))
-
+def read_header(path):
+    """Return (width, height) from a PNG header, or None if unreadable."""
     try:
-        with open(dest, "rb") as f:
-            header = f.read(33)
-    except OSError as e:
-        return fail("read failed: " + str(e))
+        with path.open("rb") as stream:
+            head = stream.read(33)
+    except OSError:
+        return None
+    if len(head) < 33 or head[:8] != PNG_SIGNATURE:
+        return None
+    width = int.from_bytes(head[16:20], "big")
+    height = int.from_bytes(head[20:24], "big")
+    return (width, height)
 
-    if len(header) < 33 or header[:8] != PNG_SIGNATURE:
-        return fail("not a PNG file: " + dest)
 
-    width, height = struct.unpack(">II", header[16:24])
-
-    h = hashlib.sha256()
+def fingerprint(path):
+    """Return (byte_count, sha256_hex) for the file at path."""
+    digest = hashlib.sha256()
     total = 0
-    with open(dest, "rb") as f:
+    with path.open("rb") as stream:
         while True:
-            chunk = f.read(65536)
-            if not chunk:
+            block = stream.read(65536)
+            if not block:
                 break
-            total += len(chunk)
-            h.update(chunk)
-    digest = h.hexdigest()
+            total += len(block)
+            digest.update(block)
+    return (total, digest.hexdigest())
 
-    if total != EXPECTED_SIZE or digest != EXPECTED_SHA256:
-        return fail("checksum mismatch: size=%d sha256=%s" % (total, digest))
 
-    print("OK: %s %dx%d %d bytes sha256=%s" % (dest, width, height, total, digest))
+def deliver():
+    """Copy entry.png to the output directory and verify the copy."""
+    here = Path(__file__).resolve().parent
+    source = here / "entry.png"
+    if not source.is_file():
+        return refuse("source not found: " + str(source))
+
+    outdir = Path("/output")
+    target = outdir / "entry.png" if outdir.is_dir() else here / "entry.png"
+    if source.resolve() != target.resolve():
+        try:
+            target.write_bytes(source.read_bytes())
+        except OSError as exc:
+            return refuse("copy failed: %s" % exc)
+
+    size = read_header(target)
+    if size is None:
+        return refuse("not a PNG file: " + str(target))
+    width, height = size
+
+    total, sha = fingerprint(target)
+    if total != IMAGE_BYTES or sha != IMAGE_SHA256:
+        return refuse(
+            "checksum mismatch: size=%d sha256=%s" % (total, sha)
+        )
+
+    print(
+        "OK: %s %dx%d %d bytes sha256=%s"
+        % (target, width, height, total, sha)
+    )
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(deliver())
