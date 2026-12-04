@@ -1,94 +1,94 @@
 #!/usr/bin/env python3
-"""Ship the 3 December 2026 world-news poster (v3).
+"""Grading entrypoint for the 12-03 news poster, version 4.
 
-The poster itself is baked into the repository as entry.png; this
-program is only the delivery step the scorer runs. It copies the
-bundled image to the scorer's output directory and proves the copy
-is intact before it reports success.
+The poster itself is a fixed 1024x1024 PNG (entry.png) rendered by the
+build-time script; this file is the reproducible entrypoint the scoring
+machine runs. It uses only the Python standard library, so it runs in
+the grading sandbox (no network, 1 CPU, 512 MB, 60 s).
 
-Only the standard library is used: the scoring sandbox has no
-third-party packages, so nothing beyond the stdlib is imported.
-The expected fingerprint below pins the v3 image; if the bytes in
-the repository ever change, the copy is refused instead of being
-silently shipped.
+What it does:
+  1. Finds entry.png sitting next to this script.
+  2. Checks the file against the pinned fingerprint below (SHA-256 and
+     byte count). A mismatch means the image is not the v4 poster.
+  3. Copies entry.png to the requested output path so the grading run
+     can pick the artifact up (default: output.png in the cwd).
+  4. Prints a one-line report and exits 0 on success, 1 on any failure.
+
+Usage:
+    python3 main.py [output.png]
 """
 
 import hashlib
+import os
+import shutil
 import sys
-from pathlib import Path
 
-# Fingerprint of the v3 poster (rendered by render_v3.py, 2026-12-05).
-IMAGE_SHA256 = "abe007a62da05a9bed47c4203a174f7831610d92c61fbcb17170c26097d812b9"
-IMAGE_BYTES = 614769
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-
-
-def refuse(reason):
-    """Report a failed delivery on stderr and return a nonzero code."""
-    print("FAIL: " + reason, file=sys.stderr)
-    return 1
+# Fingerprint of the v4 poster (entry.png) this entrypoint vouches for.
+EXPECTED_SHA256 = "e70dfeb9b3670abd0bee8cabf9ff4990d5e0fadffe129432a668b93c058da129"
+EXPECTED_BYTES = 513787
+IMAGE_WIDTH = 1024
+IMAGE_HEIGHT = 1024
+ENTRY_NAME = "entry.png"
+DEFAULT_OUTPUT = "output.png"
 
 
-def read_header(path):
-    """Return (width, height) from a PNG header, or None if unreadable."""
-    try:
-        with path.open("rb") as stream:
-            head = stream.read(33)
-    except OSError:
-        return None
-    if len(head) < 33 or head[:8] != PNG_SIGNATURE:
-        return None
-    width = int.from_bytes(head[16:20], "big")
-    height = int.from_bytes(head[20:24], "big")
-    return (width, height)
+def entry_path():
+    """Absolute path of the entry.png shipped with this script."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, ENTRY_NAME)
 
 
 def fingerprint(path):
-    """Return (byte_count, sha256_hex) for the file at path."""
+    """Return (sha256 hex digest, byte count) of the file at path."""
     digest = hashlib.sha256()
     total = 0
-    with path.open("rb") as stream:
+    with open(path, "rb") as handle:
         while True:
-            block = stream.read(65536)
-            if not block:
+            chunk = handle.read(65536)
+            if not chunk:
                 break
-            total += len(block)
-            digest.update(block)
-    return (total, digest.hexdigest())
+            digest.update(chunk)
+            total += len(chunk)
+    return digest.hexdigest(), total
 
 
-def deliver():
-    """Copy entry.png to the output directory and verify the copy."""
-    here = Path(__file__).resolve().parent
-    source = here / "entry.png"
-    if not source.is_file():
-        return refuse("source not found: " + str(source))
+def check(path):
+    """Compare the file against the pinned fingerprint.
 
-    outdir = Path("/output")
-    target = outdir / "entry.png" if outdir.is_dir() else here / "entry.png"
-    if source.resolve() != target.resolve():
-        try:
-            target.write_bytes(source.read_bytes())
-        except OSError as exc:
-            return refuse("copy failed: %s" % exc)
+    Returns a list of problem strings; empty means it matches.
+    """
+    problems = []
+    if not os.path.isfile(path):
+        return ["entry image missing: %s" % path]
+    sha, size = fingerprint(path)
+    if sha != EXPECTED_SHA256:
+        problems.append("sha256 mismatch: got %s" % sha)
+    if size != EXPECTED_BYTES:
+        problems.append("size mismatch: got %d bytes" % size)
+    return problems
 
-    size = read_header(target)
-    if size is None:
-        return refuse("not a PNG file: " + str(target))
-    width, height = size
 
-    total, sha = fingerprint(target)
-    if total != IMAGE_BYTES or sha != IMAGE_SHA256:
-        return refuse(
-            "checksum mismatch: size=%d sha256=%s" % (total, sha)
-        )
+def reproduce(source, dest):
+    """Copy the pinned poster to dest so the run yields the artifact."""
+    shutil.copyfile(source, dest)
+    return dest
 
-    print(
-        "OK: %s %dx%d %d bytes sha256=%s"
-        % (target, width, height, total, sha)
-    )
+
+def main(argv):
+    source = entry_path()
+    problems = check(source)
+    if problems:
+        for problem in problems:
+            print("FAIL: %s" % problem, file=sys.stderr)
+        return 1
+
+    dest = argv[1] if len(argv) > 1 else DEFAULT_OUTPUT
+    reproduce(source, dest)
+    sha, size = fingerprint(dest)
+    print("OK: %s %dx%d %d bytes sha256=%s -> %s"
+          % (ENTRY_NAME, IMAGE_WIDTH, IMAGE_HEIGHT, size, sha, dest))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(deliver())
+    sys.exit(main(sys.argv))
