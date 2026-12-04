@@ -11,12 +11,12 @@ What it does:
   2. Checks the file against the pinned fingerprint below (SHA-256 and
      byte count). A mismatch means the image is not the v4 poster.
   3. Copies entry.png to the requested output path so the grading run
-     can pick the artifact up (default: output.png in $MAKEFUN_OUTPUT_DIR,
+     can pick the artifact up (default: entry.png in $MAKEFUN_OUTPUT_DIR,
      or the cwd when that variable is unset).
   4. Prints a one-line report and exits 0 on success, 1 on any failure.
 
 Usage:
-    python3 main.py [output.png]
+    python3 main.py [entry.png]
 """
 
 import hashlib
@@ -30,7 +30,7 @@ EXPECTED_BYTES = 513787
 IMAGE_WIDTH = 1024
 IMAGE_HEIGHT = 1024
 ENTRY_NAME = "entry.png"
-DEFAULT_OUTPUT = "output.png"
+DEFAULT_OUTPUT = "entry.png"
 
 
 def output_dir():
