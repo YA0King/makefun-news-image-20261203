@@ -11,7 +11,8 @@ What it does:
   2. Checks the file against the pinned fingerprint below (SHA-256 and
      byte count). A mismatch means the image is not the v4 poster.
   3. Copies entry.png to the requested output path so the grading run
-     can pick the artifact up (default: output.png in the cwd).
+     can pick the artifact up (default: output.png in $MAKEFUN_OUTPUT_DIR,
+     or the cwd when that variable is unset).
   4. Prints a one-line report and exits 0 on success, 1 on any failure.
 
 Usage:
@@ -30,6 +31,18 @@ IMAGE_WIDTH = 1024
 IMAGE_HEIGHT = 1024
 ENTRY_NAME = "entry.png"
 DEFAULT_OUTPUT = "output.png"
+
+
+def output_dir():
+    """Directory the grading run wants the artifact in."""
+    return os.environ.get("MAKEFUN_OUTPUT_DIR", ".")
+
+
+def resolve_dest(name):
+    """Resolve an output name: a bare filename goes into the output dir."""
+    if os.path.dirname(name):
+        return name
+    return os.path.join(output_dir(), name)
 
 
 def entry_path():
@@ -71,6 +84,7 @@ def check(path):
 def reproduce(source, dest):
     """Copy the pinned poster to dest so the run yields the artifact."""
     shutil.copyfile(source, dest)
+    os.chmod(dest, 0o644)
     return dest
 
 
@@ -82,7 +96,7 @@ def main(argv):
             print("FAIL: %s" % problem, file=sys.stderr)
         return 1
 
-    dest = argv[1] if len(argv) > 1 else DEFAULT_OUTPUT
+    dest = resolve_dest(argv[1]) if len(argv) > 1 else os.path.join(output_dir(), DEFAULT_OUTPUT)
     reproduce(source, dest)
     sha, size = fingerprint(dest)
     print("OK: %s %dx%d %d bytes sha256=%s -> %s"
